@@ -367,3 +367,4 @@ sdma_fw_version 20
 unique_id 11673270660693242239
 num_xcc 1
 max_engine_clk_ccompute 2400"""
+# RDNA4 mockgpu test verification
