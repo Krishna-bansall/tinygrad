@@ -1693,6 +1693,29 @@ def _compile_mem_op(inst: ir3.DS|ir3.FLAT|ir3.GLOBAL|ir3.SCRATCH|ir4.DS|ir4.VFLA
 
   return UOp.sink(UOp.group(*stores).end(lane), *ctx.inc_pc())
 
+def _compile_mubuf(inst: irc.MUBUF, ctx: _Ctx) -> UOp:
+  """Compile MUBUF (buffer memory) instructions for CDNA - MINIMAL version for debugging."""
+  exec_mask, op_name = ctx.rexec(), _op_name(inst)
+  use_acc = bool(getattr(inst, 'acc', 0))
+
+  # Extract register info
+  vdata_reg = ctx.inst_field(type(inst).vdata)
+  data_bits = inst.canonical_op_bits.get('data', 32)
+  num_dwords = data_bits // 32
+
+  is_store = 'STORE' in op_name
+  lane = ctx.range()
+
+  _wvdata = ctx.waccvgpr_dyn if use_acc else ctx.wvgpr_dyn
+
+  stores: list[UOp] = []
+  if not is_store:
+    # MINIMAL: Just write zeros to VGPRs for now
+    for i in range(num_dwords):
+      stores.append(_wvdata(vdata_reg + _c(i), lane, UOp.const(dtypes.uint32, 0), exec_mask))
+
+  return UOp.sink(UOp.group(*stores).end(lane), *ctx.inc_pc())
+
 # Dispatch table: instruction type -> handler function
 _INST_HANDLERS: dict[type, Callable[..., UOp]] = {
   ir3.SOPP: _compile_sopp, ir3.SMEM: _compile_smem, ir3.SOP1: _compile_sop, ir3.SOP2: _compile_sop, ir3.SOPC: _compile_sop, ir3.SOPK: _compile_sop,
@@ -1710,6 +1733,7 @@ _INST_HANDLERS: dict[type, Callable[..., UOp]] = {
   irc.VOP3_SDST: _compile_vop3, irc.VOP3SD: _compile_vop3sd, irc.VOP3P: _compile_vop3p,
   irc.VOP1_SDWA: _compile_sdwa, irc.VOP2_SDWA: _compile_sdwa, irc.VOP2_SDWA_SDST: _compile_sdwa, irc.VOPC_SDWA_SDST: _compile_sdwa,
   irc.DS: _compile_mem_op, irc.FLAT: _compile_mem_op, irc.GLOBAL: _compile_mem_op, irc.SCRATCH: _compile_mem_op,
+  irc.MUBUF: _compile_mubuf,
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1736,7 +1760,9 @@ def _get_runner(inst_bytes: bytes, arch: str = "rdna3"):
       if cls in _INST_HANDLERS:
         handler = _INST_HANDLERS[cls]
         break
-  if handler is None: raise RuntimeError(f"[emu] unimplemented instruction type: {type(inst).__name__} {_op_name(inst)}")
+  if handler is None:
+    import sys; print(f"[emu] UNIMPLEMENTED: {type(inst).__name__} {_op_name(inst)}", file=sys.stderr, flush=True)
+    raise RuntimeError(f"[emu] unimplemented instruction type: {type(inst).__name__} {_op_name(inst)}")
 
   ctx = _Ctx(inst_size, _wave_size(arch))
   sink = handler(inst, ctx)

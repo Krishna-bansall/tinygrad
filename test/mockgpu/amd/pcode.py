@@ -337,6 +337,8 @@ _FUNCS: dict[str, Callable[..., UOp]] = {
   'CalcDsAddr': lambda a, o, *r: a.cast(dtypes.uint32) + o.cast(dtypes.uint32),
   'CalcGlobalAddr': lambda v, s, *r: v.cast(dtypes.uint64) + s.cast(dtypes.uint64),
   'CalcScratchAddr': lambda v, s, *r: v.cast(dtypes.uint64) + s.cast(dtypes.uint64),
+  # CalcBufferAddr: VADDR(vgpr offset), SRSRC_BASE(base addr from descriptor), SOFFSET(sgpr offset), OFFSET(imm)
+  'CalcBufferAddr': lambda v, base, soff, off, *r: base.cast(dtypes.uint64) + v.cast(dtypes.uint64) + soff.cast(dtypes.uint64) + off.cast(dtypes.uint64),
   # FP8/BF8/BF16 conversion functions
   'fp8_to_f32': _fp8_to_f32, 'bf8_to_f32': _bf8_to_f32, 'f32_to_fp8': _f32_to_fp8, 'f32_to_bf8': _f32_to_bf8,
   'f32_to_bf16': _f32_to_bf16, 'f32_to_bf16_SR': _f32_to_bf16_sr, 'f32_to_bf16_sr': _f32_to_bf16_sr,
